@@ -38,3 +38,15 @@ class AlgorithmRegistry:
 
 def resolve_algorithm_key(cli_override, plan, metadata, default) -> str:
     return cli_override or plan.get("algorithm") or metadata.get("algorithm") or default
+
+# --- Registrasi algoritma Max-Flow ---
+from algorithms.maxflow.dinic import Dinic
+from algorithms.maxflow.ford_fulkerson import FordFulkerson
+
+AlgorithmRegistry.register("ford_fulkerson", FordFulkerson)
+AlgorithmRegistry.register_alias("ff", "ford_fulkerson")
+AlgorithmRegistry.register_alias("edmonds_karp", "ford_fulkerson")
+AlgorithmRegistry.register_alias("maxflow", "ford_fulkerson")
+
+AlgorithmRegistry.register("dinic", Dinic)
+AlgorithmRegistry.register_alias("dinic_maxflow", "dinic")
