@@ -510,7 +510,7 @@
         "bfs_iterations": 4,
         "dfs_calls": 6,
         "augmenting_pushes": 3,
-        "execution_time_ms": 0.5038
+        "execution_time_ms": 0.4702
       }
     },
     {
@@ -684,7 +684,7 @@
         "bfs_iterations": 3,
         "dfs_calls": 4,
         "augmenting_pushes": 2,
-        "execution_time_ms": 0.8564
+        "execution_time_ms": 0.4406
       }
     },
     {
@@ -858,7 +858,7 @@
         "bfs_iterations": 3,
         "dfs_calls": 4,
         "augmenting_pushes": 2,
-        "execution_time_ms": 0.5205
+        "execution_time_ms": 0.4687
       }
     }
   ]
