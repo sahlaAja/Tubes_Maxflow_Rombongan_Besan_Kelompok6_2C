@@ -73,6 +73,10 @@ class SimulationRunner:
             initial_cost=cost,
             initial_elapsed_ms=initial_elapsed_ms,
         )
+        print(f"\n========== HASIL {result.algorithm_name.upper()} ==========")
+        print(f"Algoritma       : {result.algorithm_name}")
+        print(f"Maximum Flow    : {result.initial_cost}")
+        print(f"Initial Path    : {result.initial_path}")
         self._notify("on_initial_route", result)
 
         supported_types = getattr(self.solver, "SUPPORTED_EVENT_TYPES", None)
@@ -101,6 +105,9 @@ class SimulationRunner:
 
         t_start = time.perf_counter()
         path, cost = self.solver.handle_dynamic_event(event_data)
+        print(f"\nGangguan Edge   : {target_edge}")
+        print(f"Maximum Flow    : {cost}")
+        print(f"Reroute Path    : {path}")
         elapsed_ms = (time.perf_counter() - t_start) * 1000
 
         return RerouteResult(

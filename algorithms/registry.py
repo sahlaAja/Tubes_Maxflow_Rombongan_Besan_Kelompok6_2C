@@ -42,6 +42,7 @@ def resolve_algorithm_key(cli_override, plan, metadata, default) -> str:
 # --- Registrasi algoritma Max-Flow ---
 from algorithms.maxflow.dinic import Dinic
 from algorithms.maxflow.ford_fulkerson import FordFulkerson
+from algorithms.maxflow.push_relabel import PushRelabel
 
 AlgorithmRegistry.register("ford_fulkerson", FordFulkerson)
 AlgorithmRegistry.register_alias("ff", "ford_fulkerson")
@@ -50,3 +51,6 @@ AlgorithmRegistry.register_alias("maxflow", "ford_fulkerson")
 
 AlgorithmRegistry.register("dinic", Dinic)
 AlgorithmRegistry.register_alias("dinic_maxflow", "dinic")
+
+AlgorithmRegistry.register("push_relabel", PushRelabel)
+AlgorithmRegistry.register_alias("pushrelabel", "push_relabel")
