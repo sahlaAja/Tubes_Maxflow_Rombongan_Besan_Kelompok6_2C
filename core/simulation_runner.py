@@ -73,7 +73,7 @@ class SimulationRunner:
             initial_cost=cost,
             initial_elapsed_ms=initial_elapsed_ms,
         )
-        print("\n========== HASIL DINIC ==========")
+        print(f"\n========== HASIL {result.algorithm_name.upper()} ==========")
         print(f"Algoritma       : {result.algorithm_name}")
         print(f"Maximum Flow    : {result.initial_cost}")
         print(f"Initial Path    : {result.initial_path}")
