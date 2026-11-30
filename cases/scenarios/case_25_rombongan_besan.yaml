@@ -108,6 +108,7 @@ topology:
 
 
 execution_plan:
+  algorithm: "dinic" 
   start_node: 0
   goal_node: 19
   events:
