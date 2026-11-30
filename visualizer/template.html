@@ -1,0 +1,584 @@
+<title>Rombongan Besan Max-Flow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Konsep: papan kendali lalu lintas. Peta jaringan di kiri, narasi + log + best path + perbandingan di kanan.
+   Lebar jalan = kapasitas, garis berwarna di dalamnya = arus. Warna sinyal hanya untuk status. */
+:root {
+  --bg: #f2f5f1; --surface: #ffffff; --surface-2: #e8eee9; --ink: #16211c; --muted: #58675f;
+  --line: #d2dad4; --track: #ccd6cf; --flow: #0a7892; --sat: #cf4a0c; --best: #2a8a3d;
+  --focus: #e6a700; --closed: #c42b2b; --ring: #0a7892;
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1411; --surface: #151d19; --surface-2: #1d2823; --ink: #e5ede8; --muted: #94a49b;
+    --line: #2a3731; --track: #33443b; --flow: #44b8d4; --sat: #ff8c4d; --best: #62d27c;
+    --focus: #ffd24a; --closed: #ff6e6e; --ring: #44b8d4; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1411; --surface: #151d19; --surface-2: #1d2823; --ink: #e5ede8; --muted: #94a49b;
+  --line: #2a3731; --track: #33443b; --flow: #44b8d4; --sat: #ff8c4d; --best: #62d27c;
+  --focus: #ffd24a; --closed: #ff6e6e; --ring: #44b8d4; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.45; }
+.wrap { max-width: 1320px; margin: 0 auto; padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-size: 22px; line-height: 1.2; margin: 0; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+button, select, input { font: inherit; color: inherit; }
+button:focus-visible, select:focus-visible, input:focus-visible, .log li:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.head { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-end; justify-content: space-between; }
+.head .sub { color: var(--muted); margin: 4px 0 0; max-width: 70ch; }
+.ctrl { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: transparent; padding: 7px 12px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+select { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; }
+
+.stages { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 10px; }
+.stage { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 8px 12px; cursor: pointer; text-align: left; min-width: 112px; }
+.stage .n { display: block; font-size: 12px; color: var(--muted); }
+.stage .v { font-family: var(--mono); font-size: 18px; font-variant-numeric: tabular-nums; }
+.stage .d { font-family: var(--mono); font-size: 12px; color: var(--sat); margin-left: 6px; }
+.stage[aria-selected="true"] { border-color: var(--ink); box-shadow: inset 0 -3px 0 var(--ink); }
+.banner { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--focus); border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; }
+.banner[hidden] { display: none; }
+.banner b { font-weight: 600; }
+.banner .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 392px; gap: 16px; align-items: start; }
+@media (max-width: 1020px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.pad { padding: 14px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.stat { padding: 10px 14px; border-right: 1px solid var(--line); min-width: 0; }
+.stat:last-child { border-right: 0; }
+.stat .k { font-size: 12px; color: var(--muted); }
+.stat .v { font-family: var(--mono); font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat .v small { font-size: 12px; color: var(--muted); }
+.stat .w { font-size: 13px; line-height: 1.3; }
+@media (max-width: 640px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stat:nth-child(2) { border-right: 0; } .stat:nth-child(-n+2) { border-bottom: 1px solid var(--line); } }
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 14px; border-bottom: 1px solid var(--line); align-items: center; font-size: 13px; }
+.toolbar label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.toolbar .sp { flex: 1; }
+.mapbox { overflow-x: auto; padding: 4px 8px; }
+#map { display: block; width: 100%; min-width: 680px; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 8px 14px 12px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); }
+.legend i { display: inline-block; vertical-align: middle; margin-right: 5px; }
+.player { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--line); }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; width: 36px; height: 34px; display: inline-grid; place-items: center; cursor: pointer; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); width: 44px; }
+.btn svg { width: 16px; height: 16px; fill: currentColor; }
+#scrub { flex: 1 1 160px; min-width: 120px; accent-color: var(--flow); }
+
+.narr { padding: 14px; border-bottom: 1px solid var(--line); min-height: 108px; }
+.narr .t { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+.narr .b { color: var(--muted); }
+.narr .b b { color: var(--ink); font-weight: 500; }
+.tabs { display: flex; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; border: 0; background: transparent; padding: 10px 8px; cursor: pointer; color: var(--muted); border-bottom: 3px solid transparent; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 500; }
+.panel { padding: 12px 14px; }
+.panel[hidden] { display: none; }
+.log { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+.log li { display: flex; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13px; }
+.log li:last-child { border-bottom: 0; }
+.log li .i { font-family: var(--mono); color: var(--muted); min-width: 34px; font-variant-numeric: tabular-nums; }
+.log li:hover { background: var(--surface-2); }
+.log li[aria-current="step"] { background: var(--ink); color: var(--bg); }
+.log li[aria-current="step"] .i { color: inherit; opacity: 0.7; }
+.hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 10px; }
+.chip { font-family: var(--mono); font-size: 12px; border: 1px solid var(--best); color: var(--best); border-radius: 4px; padding: 1px 6px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0 0 10px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.alpha { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin-bottom: 10px; }
+.alpha input { width: 100%; accent-color: var(--best); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+tr.pick td { background: color-mix(in srgb, var(--best) 14%, transparent); }
+tr.out td { color: var(--muted); }
+.ok { color: var(--best); font-weight: 500; }
+.bad { color: var(--closed); font-weight: 500; }
+.tbl { overflow-x: auto; }
+.note { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+.chart text { fill: var(--muted); font-size: 10px; font-family: var(--mono); }
+</style>
+
+<div class="wrap">
+  <header class="head">
+    <div>
+      <h1 id="title">Rombongan Besan Max-Flow</h1>
+      <p class="sub" id="sub"></p>
+    </div>
+    <div class="ctrl">
+      <label id="caseWrap" hidden>Kasus <select id="caseSel"></select></label>
+      <div class="seg" id="algoSeg" role="group" aria-label="Algoritma"></div>
+    </div>
+  </header>
+
+  <div class="stages" id="stages" role="tablist" aria-label="Tahap simulasi"></div>
+  <div class="banner" id="banner" hidden></div>
+
+  <div class="grid">
+    <section class="card" aria-label="Peta jaringan jalan">
+      <div class="stats" id="stats"></div>
+      <div class="toolbar">
+        <div class="seg" id="layoutSeg" role="group" aria-label="Tata letak"></div>
+        <label><input type="checkbox" id="optNames"> Nama simpang</label>
+        <label><input type="checkbox" id="optBest" checked> Best path</label>
+        <label><input type="checkbox" id="optCut" checked> Bottleneck</label>
+        <span class="sp"></span>
+      </div>
+      <div class="mapbox"><svg id="map" role="img" aria-label="Jaringan jalan dengan kapasitas dan arus"></svg></div>
+      <div class="legend" id="legend"></div>
+      <div class="player">
+        <button class="btn" id="bFirst" aria-label="Ke langkah pertama"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+        <button class="btn" id="bPrev" aria-label="Langkah sebelumnya"><svg viewBox="0 0 16 16"><path d="M12 2v12L4 8z"/></svg></button>
+        <button class="btn primary" id="bPlay" aria-label="Putar"><svg viewBox="0 0 16 16" id="playIcon"><path d="M4 2v12l10-6z"/></svg></button>
+        <button class="btn" id="bNext" aria-label="Langkah berikutnya"><svg viewBox="0 0 16 16"><path d="M4 2v12l8-6z"/></svg></button>
+        <button class="btn" id="bLast" aria-label="Ke hasil akhir"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2l8 6-8 6z"/></svg></button>
+        <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Posisi langkah">
+        <select id="speed" aria-label="Kecepatan putar">
+          <option value="900">Lambat</option><option value="450" selected>Normal</option>
+          <option value="150">Cepat</option><option value="30">Sangat cepat</option>
+        </select>
+      </div>
+    </section>
+
+    <aside class="card" aria-label="Penjelasan dan hasil">
+      <div class="narr" id="narr"></div>
+      <div class="tabs" role="tablist" id="tabs">
+        <button role="tab" data-tab="log" aria-selected="true">Langkah</button>
+        <button role="tab" data-tab="best" aria-selected="false">Best path</button>
+        <button role="tab" data-tab="cmp" aria-selected="false">Perbandingan</button>
+      </div>
+      <div class="panel" id="p-log"><ol class="log" id="log"></ol>
+        <p class="hint">Klik baris untuk melompat. Tombol panah kiri/kanan = langkah, spasi = putar.</p></div>
+      <div class="panel" id="p-best" hidden></div>
+      <div class="panel" id="p-cmp" hidden></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const EPS = 1e-9;
+const $ = (id) => document.getElementById(id);
+const S = { c: 0, st: 0, algo: DATA.algorithms[0], k: 0, playing: false, timer: null, layout: "layered", tab: "log", alpha: 0.8 };
+const cache = { series: {}, layout: {} };
+
+/* ---------- util ---------- */
+const fmt = (n) => (n == null ? "-" : Number.isInteger(n) ? String(n) : (Math.round(n * 10) / 10).toString());
+const fmt1 = (n) => (n == null ? "-" : n.toFixed(1));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const curCase = () => DATA.cases[S.c];
+const curStage = () => curCase().stages[S.st];
+const curRun = () => curStage().algos[S.algo];
+const nodeById = (c) => Object.fromEntries(c.nodes.map((n) => [n.id, n]));
+function shortName(c, id) { const n = c.nodes.find((x) => x.id === id); return n ? n.label : String(id); }
+function nm(id) { const l = shortName(curCase(), id); return `<b>${id}</b> ${esc(l)}`; }
+
+/* ---------- series: kondisi aliran per frame ---------- */
+function getSeries() {
+  const key = `${S.c}|${S.st}|${S.algo}`;
+  if (cache.series[key]) return cache.series[key];
+  const c = curCase(), run = curRun();
+  let f = new Array(c.edges.length).fill(0), nd = {};
+  const flows = [], nodes = [];
+  for (const fr of run.frames) {
+    f = f.slice(); for (const [i, v] of fr.f) f[i] = v;
+    nd = Object.assign({}, nd); for (const [n, a, b] of fr.n) nd[n] = [a, b];
+    flows.push(f); nodes.push(nd);
+  }
+  return (cache.series[key] = { flows, nodes });
+}
+
+/* ---------- tata letak ---------- */
+function layoutLayered(c) {
+  const ids = c.nodes.map((n) => n.id), out = {}, indeg = {}, layer = {};
+  ids.forEach((i) => { out[i] = []; indeg[i] = 0; layer[i] = 0; });
+  c.edges.forEach((e) => { out[e.u].push(e.v); indeg[e.v]++; });
+  const q = ids.filter((i) => indeg[i] === 0); let seen = 0; const deg = Object.assign({}, indeg);
+  while (q.length) { const u = q.shift(); seen++; for (const v of out[u]) { layer[v] = Math.max(layer[v], layer[u] + 1); if (--deg[v] === 0) q.push(v); } }
+  if (seen < ids.length) { // ada siklus: pakai jarak BFS dari source
+    ids.forEach((i) => (layer[i] = 0)); const d = { [c.source]: 0 }, qq = [c.source];
+    while (qq.length) { const u = qq.shift(); for (const v of out[u]) if (!(v in d)) { d[v] = d[u] + 1; qq.push(v); } }
+    ids.forEach((i) => (layer[i] = d[i] ?? 0));
+  }
+  const maxL = Math.max(...ids.map((i) => layer[i])), cols = [];
+  for (let l = 0; l <= maxL; l++) cols.push(ids.filter((i) => layer[i] === l));
+  const row = {}; cols.forEach((col) => col.forEach((i, r) => (row[i] = r)));
+  for (let pass = 0; pass < 3; pass++) for (let l = 1; l <= maxL; l++) {
+    const bary = (i) => { const ps = c.edges.filter((e) => e.v === i && layer[e.u] < l).map((e) => row[e.u]); return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : row[i]; };
+    cols[l].sort((a, b) => bary(a) - bary(b)); cols[l].forEach((i, r) => (row[i] = r));
+  }
+  // Rantai panjang dilipat jadi beberapa baris (ular): baris genap kiri-kanan, baris ganjil kanan-kiri
+  const W = 1000, padX = 46, gapY = 66, nBands = Math.ceil((maxL + 1) / 10), perBand = Math.ceil((maxL + 1) / nBands), pos = {};
+  let y0 = 64;
+  for (let b = 0; b < nBands; b++) {
+    const layers = cols.slice(b * perBand, (b + 1) * perBand), rows = Math.max(...layers.map((x) => x.length)), bandH = (rows - 1) * gapY;
+    layers.forEach((col, j) => col.forEach((i, r) => {
+      const idx = b % 2 === 0 ? j : perBand - 1 - j;
+      pos[i] = { x: perBand === 1 ? W / 2 : padX + (idx * (W - 2 * padX)) / (perBand - 1), y: y0 + bandH / 2 + (r - (col.length - 1) / 2) * gapY };
+    }));
+    y0 += bandH + 96;
+  }
+  return { W, H: Math.max(240, y0 - 40), pos };
+}
+function layoutGeo(c) {
+  const W = 1000, H = 520, px = 46, py = 44, xs = c.nodes.map((n) => n.pos[0]), ys = c.nodes.map((n) => n.pos[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pos = {};
+  c.nodes.forEach((n) => { // putar peta: arah utara-selatan jadi kiri-kanan
+    pos[n.id] = { x: px + ((y1 - n.pos[1]) / (y1 - y0 || 1)) * (W - 2 * px), y: H - py - ((n.pos[0] - x0) / (x1 - x0 || 1)) * (H - 2 * py) };
+  });
+  return { W, H, pos };
+}
+function getLayout() {
+  const key = `${S.c}|${S.layout}`;
+  return cache.layout[key] || (cache.layout[key] = S.layout === "geo" ? layoutGeo(curCase()) : layoutLayered(curCase()));
+}
+
+/* ---------- best path (sama dengan algorithms/maxflow/best_path.py) ---------- */
+function stageEdges(c, st) { return c.edges.map((e, i) => ({ i, u: e.u, v: e.v, cap: st.caps[i], t: st.times[i] })); }
+function widestValue(c, edges) {
+  const best = { [c.source]: Infinity }, done = new Set(); let frontier = [c.source];
+  while (frontier.length) {
+    frontier.sort((a, b) => (best[b] ?? 0) - (best[a] ?? 0)); const u = frontier.shift();
+    if (done.has(u)) continue; done.add(u); if (u === c.sink) return best[u];
+    for (const e of edges) if (e.u === u) { const nb = Math.min(best[u], e.cap); if (nb > (best[e.v] ?? 0)) { best[e.v] = nb; frontier.push(e.v); } }
+  }
+  return 0;
+}
+function describePath(c, edges, path) {
+  const es = []; for (let j = 0; j < path.length - 1; j++) es.push(edges.find((e) => e.u === path[j] && e.v === path[j + 1]));
+  const caps = es.map((e) => e.cap), mi = caps.indexOf(Math.min(...caps));
+  const hasT = es.every((e) => e.t != null);
+  return { path, bottleneck: caps[mi], bottleneckEdge: [es[mi].u, es[mi].v], time: hasT ? es.reduce((a, e) => a + e.t, 0) : null, hops: es.length };
+}
+function findBestPath(c, st, alpha) {
+  const edges = stageEdges(c, st), W = widestValue(c, edges); if (W <= 0) return null;
+  const thr = alpha * W, feas = edges.filter((e) => e.cap > 0 && e.cap >= thr);
+  const useTime = feas.every((e) => e.t != null), dist = { [c.source]: 0 }, prev = {}, done = new Set();
+  while (true) {
+    let u = null; for (const k in dist) if (!done.has(+k) && (u === null || dist[k] < dist[u])) u = k;
+    if (u === null) break; u = +u; done.add(u); if (u === c.sink) break;
+    for (const e of feas) if (e.u === u) { const nd = dist[u] + (useTime ? e.t : 1); if (!(e.v in dist) || nd < dist[e.v] - 1e-12) { dist[e.v] = nd; prev[e.v] = u; } }
+  }
+  if (!(c.sink in dist)) return null;
+  const path = [c.sink]; while (path[0] !== c.source) path.unshift(prev[path[0]]);
+  return { best: describePath(c, edges, path), widest: W, threshold: thr, criterion: useTime ? "waktu tempuh" : "jumlah edge" };
+}
+function rankPaths(c, st, limit = 6) {
+  const edges = stageEdges(c, st), out = {}; c.nodes.forEach((n) => (out[n.id] = [])); edges.forEach((e) => out[e.u].push(e));
+  const res = []; let count = 0;
+  (function dfs(u, path, seen) {
+    if (count > 20000) return; if (u === c.sink) { count++; res.push(path.slice()); return; }
+    for (const e of out[u]) if (!seen.has(e.v) && e.cap > 0) { seen.add(e.v); path.push(e.v); dfs(e.v, path, seen); path.pop(); seen.delete(e.v); }
+  })(c.source, [c.source], new Set([c.source]));
+  const infos = res.map((p) => describePath(c, edges, p));
+  infos.sort((a, b) => b.bottleneck - a.bottleneck || (a.time ?? a.hops) - (b.time ?? b.hops));
+  return { top: infos.slice(0, limit), total: infos.length };
+}
+
+/* ---------- potongan minimum (bottleneck) dari aliran akhir ---------- */
+function minCut(c, st, flows) {
+  const reach = new Set([c.source]), q = [c.source];
+  while (q.length) {
+    const u = q.shift();
+    c.edges.forEach((e, i) => {
+      if (e.u === u && !reach.has(e.v) && st.caps[i] - flows[i] > EPS) { reach.add(e.v); q.push(e.v); }
+      if (e.v === u && !reach.has(e.u) && flows[i] > EPS) { reach.add(e.u); q.push(e.u); }
+    });
+  }
+  const cut = []; let total = 0;
+  c.edges.forEach((e, i) => { if (reach.has(e.u) && !reach.has(e.v) && st.caps[i] > 0) { cut.push(i); total += st.caps[i]; } });
+  return { cut, total };
+}
+
+/* ---------- narasi ---------- */
+function pathNames(path) { return path.map((p) => `<b>${p}</b>`).join(" → "); }
+function narrate(fr, k, n) {
+  const m = fr.m, c = curCase(), a = S.algo;
+  const E = (u, v) => `${nm(u)} → ${nm(v)}`;
+  switch (fr.k) {
+    case "DYNAMIC_EVENT_APPLIED": return ["Gangguan terjadi", `Kapasitas ruas ${E(m.edge[0], m.edge[1])} berubah dari <b>${fmt(m.old_capacity)}</b> menjadi <b>${fmt(m.new_capacity)}</b>. Algoritma tidak melanjutkan hasil lama: seluruh aliran dihitung ulang dari nol.`];
+    case "INITIALIZATION":
+      if (a === "ford_fulkerson") return ["Mulai Ford-Fulkerson (Edmonds-Karp)", `Residual graph dibuat dari kapasitas jalan. Tiap putaran, BFS mencari jalur terpendek yang masih punya sisa kapasitas, lalu mengalirkan sebesar bottleneck-nya.`];
+      if (a === "dinic") return ["Mulai Dinic", `Residual graph dibuat. Tiap fase: BFS membuat level graph, lalu DFS mendorong blocking flow sebanyak mungkin sekaligus.`];
+      return ["Mulai Push-Relabel", `Tidak ada pencarian jalur. Source mendorong penuh ke tetangganya (preflow), lalu node yang kelebihan arus (excess) mendorong ke tetangga yang lebih rendah atau dinaikkan tingginya (relabel).`];
+    case "AUGMENTING_PATH_FOUND": return [`Jalur augmentasi #${m.step}: +${fmt(m.flow_added)}`, `${pathNames(m.path)}<br>Bottleneck jalur ini <b>${fmt(m.flow_added)}</b>. Arus total menjadi <b>${fmt(m.current_max_flow)}</b>.`];
+    case "LEVEL_GRAPH_BUILT": return [`BFS ke-${m.bfs_iteration}: level graph`, m.sink_reachable ? `Setiap node diberi level (jarak BFS, ditampilkan sebagai L di peta). Sink terjangkau, jadi DFS akan mendorong blocking flow melalui edge level naik.` : `Sink tidak lagi terjangkau lewat edge yang masih punya sisa kapasitas. Dinic berhenti.`];
+    case "FLOW_PUSHED": return [`Dorongan #${m.push_number}: +${fmt(m.flow_added)}`, `DFS mengirim <b>${fmt(m.flow_added)}</b> sepanjang level graph. Blocking flow fase ini <b>${fmt(m.blocking_flow)}</b>, arus total <b>${fmt(m.current_max_flow)}</b>.`];
+    case "BLOCKING_FLOW_COMPLETED": return [`Fase ${m.bfs_iteration} selesai: +${fmt(m.blocking_flow)}`, `Tidak ada lagi jalur level-naik yang tersisa. Arus total <b>${fmt(m.current_max_flow)}</b>. Level graph dibangun ulang.`];
+    case "INITIAL_PREFLOW": return [`Preflow awal: source → ${m.to}`, `Source mengirim penuh <b>${fmt(m.flow)}</b> ke ${nm(m.to)}. Node itu kini menyimpan excess <b>${fmt(m.excess)}</b>.`];
+    case "PUSH": return [`Push ${fmt(m.flow)}: ${m.from} → ${m.to}`, `${nm(m.from)} mendorong <b>${fmt(m.flow)}</b> ke ${nm(m.to)} (tinggi ${m.height_from} → ${m.height_to}). Excess sisa di asal <b>${fmt(m.excess_from)}</b>, di tujuan <b>${fmt(m.excess_to)}</b>.`];
+    case "RELABEL": return [`Relabel node ${m.vertex}`, `${nm(m.vertex)} punya excess tetapi belum ada tetangga lebih rendah yang bisa menerima. Tingginya dinaikkan <b>${m.old_height} → ${m.new_height}</b>.`];
+    case "COMPLETED": {
+      const r = curRun(); return [`Selesai: max-flow ${fmt(m.max_flow)}`, `Tidak ada lagi arus yang bisa ditambah. Hasil ${m.max_flow === curStage().oracle ? "sama dengan" : "<b>BERBEDA dari</b>"} NetworkX (${fmt(curStage().oracle)}). Waktu median ${r.ms.toFixed(3)} ms. Aktifkan "Bottleneck" untuk melihat ruas yang membatasi, dan lihat tab Best path.`];
+    }
+  }
+  return [fr.k, ""];
+}
+function logText(fr) {
+  const m = fr.m;
+  switch (fr.k) {
+    case "DYNAMIC_EVENT_APPLIED": return `Gangguan ${m.edge[0]}→${m.edge[1]}: ${fmt(m.old_capacity)} → ${fmt(m.new_capacity)}`;
+    case "INITIALIZATION": return "Inisialisasi residual graph";
+    case "AUGMENTING_PATH_FOUND": return `Jalur #${m.step}: +${fmt(m.flow_added)} (total ${fmt(m.current_max_flow)})`;
+    case "LEVEL_GRAPH_BUILT": return `BFS ${m.bfs_iteration}: level graph${m.sink_reachable ? "" : " (sink terputus)"}`;
+    case "FLOW_PUSHED": return `Dorong +${fmt(m.flow_added)} (total ${fmt(m.current_max_flow)})`;
+    case "BLOCKING_FLOW_COMPLETED": return `Fase ${m.bfs_iteration} selesai: +${fmt(m.blocking_flow)}`;
+    case "INITIAL_PREFLOW": return `Preflow 0→${m.to}: ${fmt(m.flow)}`;
+    case "PUSH": return `Push ${m.from}→${m.to}: ${fmt(m.flow)}`;
+    case "RELABEL": return `Relabel ${m.vertex}: ${m.old_height}→${m.new_height}`;
+    case "COMPLETED": return `Selesai: max-flow ${fmt(m.max_flow)}`;
+  }
+  return fr.k;
+}
+
+/* ---------- gambar peta ---------- */
+function drawMap() {
+  const c = curCase(), st = curStage(), run = curRun(), ser = getSeries(), k = S.k, fr = run.frames[k];
+  const flows = ser.flows[k], nstate = ser.nodes[k], L = getLayout(), P = L.pos, last = k === run.frames.length - 1;
+  const R = 14, maxCap = Math.max(...c.stages.flatMap((s) => s.caps)), ws = 9 / maxCap;
+  const svg = $("map"); svg.setAttribute("viewBox", `0 0 ${L.W} ${L.H}`);
+
+  // sorot: ruas yang berubah / dipakai pada langkah ini
+  const hot = new Set(), hotNodes = new Set(); const eIdx = (u, v) => c.edges.findIndex((e) => e.u === u && e.v === v);
+  if (fr.m.path) for (let j = 0; j < fr.m.path.length - 1; j++) hot.add(eIdx(fr.m.path[j], fr.m.path[j + 1]));
+  fr.f.forEach(([i]) => hot.add(i));
+  if (fr.k === "PUSH" || fr.k === "INITIAL_PREFLOW") { const u = fr.m.from ?? c.source, v = fr.m.to; hot.add(eIdx(u, v)); hotNodes.add(u); hotNodes.add(v); }
+  if (fr.k === "RELABEL") hotNodes.add(fr.m.vertex);
+  if (fr.k === "DYNAMIC_EVENT_APPLIED") hot.add(eIdx(fr.m.edge[0], fr.m.edge[1]));
+  hot.delete(-1);
+
+  const norm = (x, y) => { const d = Math.hypot(x, y) || 1; return [x / d, y / d]; };
+  const hitsNode = (A, B, skip) => c.nodes.some((n) => {
+    if (skip.includes(n.id)) return false; const q = P[n.id], dx = B.x - A.x, dy = B.y - A.y, t = Math.max(0, Math.min(1, ((q.x - A.x) * dx + (q.y - A.y) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(A.x + t * dx - q.x, A.y + t * dy - q.y) < R + 4;
+  });
+  const geom = c.edges.map((e) => {
+    const A = P[e.u], B = P[e.v], mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2; let [ux, uy] = norm(B.x - A.x, B.y - A.y), ctl = null;
+    if (hitsNode(A, B, [e.u, e.v])) {
+      let nx = -uy, ny = ux; if (ny * (my < L.H / 2 ? -1 : 1) < 0) { nx = -nx; ny = -ny; }
+      ctl = { x: mx + nx * 40, y: my + ny * 40 };
+    }
+    const [sx, sy] = ctl ? norm(ctl.x - A.x, ctl.y - A.y) : [ux, uy], [ex, ey] = ctl ? norm(B.x - ctl.x, B.y - ctl.y) : [ux, uy];
+    const x1 = A.x + sx * R, y1 = A.y + sy * R, x2 = B.x - ex * (R + 2), y2 = B.y - ey * (R + 2);
+    const mid = ctl ? { x: (x1 + 2 * ctl.x + x2) / 4, y: (y1 + 2 * ctl.y + y2) / 4 } : { x: mx, y: my };
+    const [tx, ty] = ctl ? norm(x2 - x1, y2 - y1) : [ux, uy];
+    return {
+      d: ctl ? `M${x1},${y1} Q${ctl.x},${ctl.y} ${x2},${y2}` : `M${x1},${y1} L${x2},${y2}`,
+      dc: ctl ? `M${A.x},${A.y} Q${ctl.x},${ctl.y} ${B.x},${B.y}` : `M${A.x},${A.y} L${B.x},${B.y}`,
+      x2, y2, ex, ey, mx: mid.x, my: mid.y, tx, ty, curved: !!ctl,
+    };
+  });
+  const cut = last && $("optCut").checked ? minCut(c, st, flows) : { cut: [], total: 0 };
+  const bp = last && $("optBest").checked ? findBestPath(c, st, S.alpha) : null;
+  let tracks = "", under = "", fl = "", over = "", labels = "", arrows = "";
+
+  c.edges.forEach((e, i) => {
+    const g = geom[i], cap = st.caps[i], f = flows[i], closed = cap <= 0, sat = !closed && f >= cap - EPS && f > EPS;
+    const tw = closed ? 1.6 : Math.max(2, cap * ws), col = closed ? "var(--closed)" : "var(--track)";
+    if (hot.has(i)) under += `<path d="${g.d}" fill="none" stroke="var(--focus)" stroke-opacity=".55" stroke-width="${tw + 9}" stroke-linecap="round"/>`;
+    if (cut.cut.includes(i)) under += `<path d="${g.d}" fill="none" stroke="var(--sat)" stroke-opacity=".28" stroke-width="${tw + 9}" stroke-linecap="round"/>`;
+    tracks += `<path d="${g.d}" fill="none" stroke="${col}" stroke-width="${tw}" stroke-linecap="butt"${closed ? ' stroke-dasharray="4 4"' : ""}><title>${e.u} → ${e.v}${e.road ? " · " + esc(e.road) : ""} · kapasitas ${fmt(cap)}${st.times[i] != null ? " · " + fmt1(st.times[i]) + " mnt" : ""}</title></path>`;
+    if (f > EPS) fl += `<path d="${g.d}" fill="none" stroke="${sat ? "var(--sat)" : "var(--flow)"}" stroke-width="${Math.max(1.6, f * ws)}" stroke-linecap="butt"/>`;
+    const ac = closed ? "var(--closed)" : sat ? "var(--sat)" : f > EPS ? "var(--flow)" : "var(--muted)";
+    arrows += `<polygon points="${g.x2 + g.ex * 2},${g.y2 + g.ey * 2} ${g.x2 - g.ex * 8 - g.ey * 4.5},${g.y2 - g.ey * 8 + g.ex * 4.5} ${g.x2 - g.ex * 8 + g.ey * 4.5},${g.y2 - g.ey * 8 - g.ex * 4.5}" fill="${ac}"/>`;
+    const txt = closed ? "tutup" : `${fmt(f)}/${fmt(cap)}`;
+    labels += `<text x="${g.mx - g.ty * 11}" y="${g.my + g.tx * 11 + 3}" text-anchor="middle" class="elab" fill="${closed ? "var(--closed)" : "var(--ink)"}" font-weight="${f > EPS ? 500 : 400}">${txt}</text>`;
+    if (cut.cut.includes(i)) over += `<line x1="${g.mx - g.ty * 14}" y1="${g.my + g.tx * 14}" x2="${g.mx + g.ty * 14}" y2="${g.my - g.tx * 14}" stroke="var(--sat)" stroke-width="3.4" stroke-linecap="round"/>`;
+  });
+
+  if (bp) {
+    const p = bp.best.path; let d = "";
+    for (let j = 0; j < p.length - 1; j++) d += geom[eIdx(p[j], p[j + 1])].dc + " ";
+    over += `<path d="${d}" fill="none" stroke="var(--surface)" stroke-width="7" stroke-linejoin="round" stroke-opacity=".9"/><path d="${d}" fill="none" stroke="var(--best)" stroke-width="3.4" stroke-dasharray="1 7" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  const bpSet = bp ? new Set(bp.best.path) : new Set();
+  let nodes = "";
+  c.nodes.forEach((n) => {
+    const p = P[n.id], isS = n.id === c.source, isT = n.id === c.sink, ns = nstate[n.id], hotN = hotNodes.has(n.id);
+    const info = S.algo === "push_relabel" && ns && ns[0] != null ? `h${ns[0]}${ns[1] > EPS ? " e" + fmt(ns[1]) : ""}` : S.algo === "dinic" && ns && ns[0] != null && ns[0] >= 0 && fr.k !== "INITIALIZATION" && fr.k !== "DYNAMIC_EVENT_APPLIED" ? `L${ns[0]}` : "";
+    if (hotN) nodes += `<circle cx="${p.x}" cy="${p.y}" r="${R + 6}" fill="var(--focus)" fill-opacity=".5"/>`;
+    nodes += `<g><title>${n.id} · ${esc(n.label)}${ns && ns[0] != null && S.algo === "push_relabel" ? ` · tinggi ${ns[0]}, excess ${fmt(ns[1])}` : ""}</title>
+      <circle cx="${p.x}" cy="${p.y}" r="${R}" fill="${isS ? "var(--flow)" : isT ? "var(--ink)" : "var(--surface)"}" stroke="${bpSet.has(n.id) ? "var(--best)" : isS ? "var(--flow)" : "var(--ink)"}" stroke-width="${bpSet.has(n.id) ? 3 : 1.6}"/>
+      <text x="${p.x}" y="${p.y + 4}" text-anchor="middle" class="nlab" fill="${isS || isT ? "var(--bg)" : "var(--ink)"}">${n.id}</text></g>`;
+    if (isS || isT) nodes += `<text x="${p.x}" y="${p.y - R - ($("optNames").checked ? 17 : 5)}" text-anchor="middle" class="tag">${isS ? "SOURCE" : "SINK"}</text>`;
+    if (info) nodes += `<text x="${p.x}" y="${p.y + R + 13}" text-anchor="middle" class="info">${info}</text>`;
+    if ($("optNames").checked) nodes += `<text x="${p.x}" y="${p.y - R - 5}" text-anchor="middle" class="nm">${esc(n.label.split(" / ")[0].slice(0, 20))}</text>`;
+  });
+  svg.innerHTML = `<style>.elab{font:11px var(--mono);paint-order:stroke;stroke:var(--surface);stroke-width:3.5px;stroke-linejoin:round}.nlab{font:600 12px var(--mono)}.tag{font:600 9px var(--font);letter-spacing:.08em;fill:var(--muted)}.info{font:500 10px var(--mono);fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:3px}.nm{font:10px var(--font);fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:3px}</style>${under}${tracks}${fl}${arrows}${over}${labels}${nodes}`;
+}
+
+/* ---------- bagian lain ---------- */
+function sinkInflow(c, flows) { let s = 0; c.edges.forEach((e, i) => { if (e.v === c.sink) s += flows[i]; if (e.u === c.sink) s -= flows[i]; }); return s; }
+function workText(algo, counts) {
+  if (algo === "ford_fulkerson") return `${counts.AUGMENTING_PATH_FOUND || 0} jalur augmentasi`;
+  if (algo === "dinic") return `${counts.LEVEL_GRAPH_BUILT || 0} fase BFS`;
+  return `${counts.PUSH || 0} push + ${counts.RELABEL || 0} relabel`;
+}
+function renderStats() {
+  const c = curCase(), st = curStage(), run = curRun(), ser = getSeries(), n = run.frames.length;
+  const cur = sinkInflow(c, ser.flows[S.k]);
+  $("stats").innerHTML = `
+    <div class="stat"><div class="k">Arus ke tujuan saat ini</div><div class="v">${fmt(cur)} <small>/ ${fmt(st.oracle)}</small></div></div>
+    <div class="stat"><div class="k">Langkah</div><div class="v">${S.k + 1} <small>/ ${n}</small></div></div>
+    <div class="stat"><div class="k">Waktu hitung (median)</div><div class="v">${run.ms.toFixed(3)} <small>ms</small></div></div>
+    <div class="stat"><div class="k">Kerja internal</div><div class="w">${workText(S.algo, run.counts)}</div></div>`;
+}
+function renderNarr() {
+  const run = curRun(), fr = run.frames[S.k], [t, b] = narrate(fr, S.k, run.frames.length);
+  $("narr").innerHTML = `<div class="t">${t}</div><div class="b">${b}</div>`;
+}
+function renderControls() {
+  const n = curRun().frames.length;
+  $("scrub").max = n - 1; $("scrub").value = S.k;
+  $("playIcon").innerHTML = S.playing ? '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' : '<path d="M4 2v12l10-6z"/>';
+  $("bPlay").setAttribute("aria-label", S.playing ? "Jeda" : "Putar");
+  document.querySelectorAll("#log li").forEach((li, i) => {
+    if (i === S.k) { li.setAttribute("aria-current", "step"); const box = $("log"); box.scrollTop = li.offsetTop - box.clientHeight / 2 + li.clientHeight / 2; }
+    else li.removeAttribute("aria-current");
+  });
+}
+function renderFrame() { drawMap(); renderStats(); renderNarr(); renderControls(); }
+
+function renderHeader() {
+  const c = curCase();
+  $("title").textContent = "Rombongan Besan Max-Flow";
+  $("sub").textContent = `${c.title}. Pilih tahap dan algoritma, lalu putar proses langkah demi langkah.`;
+  $("caseWrap").hidden = DATA.cases.length < 2;
+  $("caseSel").innerHTML = DATA.cases.map((x, i) => `<option value="${i}" ${i === S.c ? "selected" : ""}>${esc(x.id)}</option>`).join("");
+  $("algoSeg").innerHTML = DATA.algorithms.map((a) => `<button data-a="${a}" aria-pressed="${a === S.algo}">${DATA.names[a]}</button>`).join("");
+  $("layoutSeg").innerHTML = `<button data-l="layered" aria-pressed="${S.layout === "layered"}">Skema</button><button data-l="geo" aria-pressed="${S.layout === "geo"}">Peta</button>`;
+  $("stages").innerHTML = c.stages.map((s, i) => {
+    const f = s.algos[S.algo].flow, p = i ? c.stages[i - 1].algos[S.algo].flow : null;
+    return `<button class="stage" role="tab" data-s="${i}" aria-selected="${i === S.st}"><span class="n">${esc(s.label)}</span><span class="v">${fmt(f)}</span>${p != null && f !== p ? `<span class="d">${f - p > 0 ? "+" : "−"}${fmt(Math.abs(f - p))}</span>` : ""}</button>`;
+  }).join("");
+  const b = $("banner"), st = curStage();
+  if (st.eventIdx == null) { b.hidden = false; b.innerHTML = `<b>Kondisi awal.</b> <span class="meta">${esc(c.meta.corridor || "")}${c.meta.data_source ? " · sumber data: " + esc(c.meta.data_source) : ""}</span>`; }
+  else {
+    const ev = c.events[st.eventIdx], i = c.edges.findIndex((e) => e.u === ev.edge[0] && e.v === ev.edge[1]), prev = c.stages[st.eventIdx];
+    const tt = ev.t_new != null && prev.times[i] != null ? ` · waktu tempuh ${fmt1(prev.times[i])} → ${fmt1(ev.t_new)} mnt` : "";
+    b.hidden = false; b.innerHTML = `<b>${esc(ev.desc || ev.name)}</b><div class="meta">Ruas ${ev.edge[0]} → ${ev.edge[1]}: kapasitas ${fmt(prev.caps[i])} → ${fmt(ev.cap)}${ev.cap === 0 ? " (ditutup total)" : ""}${tt}</div>`;
+  }
+}
+function renderLog() {
+  const run = curRun();
+  $("log").innerHTML = run.frames.map((fr, i) => `<li tabindex="0" data-k="${i}"><span class="i">${i + 1}</span><span>${esc(logText(fr))}</span></li>`).join("");
+}
+
+function renderBest() {
+  const c = curCase(), st = curStage(), r = findBestPath(c, st, S.alpha), el = $("p-best");
+  if (!r) { el.innerHTML = `<p>Tidak ada jalur yang terbuka dari source ke sink pada tahap ini.</p>`; return; }
+  const b = r.best, rk = rankPaths(c, st), ok = (x) => x.bottleneck >= r.threshold - 1e-12;
+  const key = (x) => x.path.join(">");
+  el.innerHTML = `
+    <h2>Aturan pemilihan</h2>
+    <p class="note" style="margin-top:0">1) Cari bottleneck terbesar <b>W*</b> di antara semua jalur. 2) Buang ruas berkapasitas di bawah <b>α·W*</b>. 3) Pilih jalur dengan ${r.criterion} terkecil dari sisanya.</p>
+    <div class="alpha"><label for="alpha">α</label><input type="range" id="alpha" min="0" max="1" step="0.05" value="${S.alpha}"><span class="mono" id="alphaV">${S.alpha.toFixed(2)}</span></div>
+    <h2>Jalur terpilih</h2>
+    <div class="chips">${b.path.map((p) => `<span class="chip" title="${esc(shortName(c, p))}">${p}</span>`).join("")}</div>
+    <dl class="kv">
+      <dt>Bottleneck jalur</dt><dd>${fmt(b.bottleneck)} di ruas ${b.bottleneckEdge[0]}→${b.bottleneckEdge[1]}</dd>
+      <dt>Jalur terlebar (W*)</dt><dd>${fmt(r.widest)}</dd>
+      <dt>Ambang α·W*</dt><dd>${fmt1(r.threshold)}</dd>
+      <dt>Waktu tempuh</dt><dd>${b.time != null ? fmt1(b.time) + " mnt" : "n/a (" + b.hops + " edge)"}</dd>
+      <dt>Porsi dari max-flow</dt><dd>${st.oracle ? Math.round((100 * b.bottleneck) / st.oracle) : 0}%</dd>
+    </dl>
+    <h2>Alternatif (${rk.total} jalur)</h2>
+    <div class="tbl"><table><thead><tr><th>Jalur</th><th class="num">Kapasitas</th><th class="num">Waktu</th></tr></thead><tbody>
+    ${rk.top.map((x) => `<tr class="${key(x) === key(b) ? "pick" : ok(x) ? "" : "out"}"><td class="mono">${x.path.length > 9 ? x.path[0] + "…" + x.path.slice(-4).join("→") + ` (${x.hops} edge)` : x.path.join("→")}${x.path.includes(9) && x.path.includes(10) ? " · Kasri" : x.path.includes(16) ? " · Sapi" : ""}</td><td class="num">${fmt(x.bottleneck)}</td><td class="num">${x.time != null ? fmt1(x.time) : "-"}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="note">Baris hijau = terpilih, abu-abu = di bawah ambang α·W*. Best path hanya digambar di peta pada langkah terakhir. Ubah α untuk melihat jalur berpindah.</p>`;
+  $("alpha").oninput = (ev) => { S.alpha = +ev.target.value; renderBest(); drawMap(); };
+}
+
+function renderCmp() {
+  const c = curCase(), st = curStage(), el = $("p-cmp");
+  const rows = DATA.algorithms.map((a) => ({ a, r: st.algos[a] })), fastest = rows.reduce((x, y) => (y.r.ms < x.r.ms ? y : x));
+  const maxMs = Math.max(...c.stages.flatMap((s) => DATA.algorithms.map((a) => s.algos[a].ms)));
+  const cols = { ford_fulkerson: "var(--flow)", dinic: "var(--sat)", push_relabel: "var(--best)" };
+  const bw = 14, gw = 3 * bw + 22, H = 120, W = c.stages.length * gw + 28;
+  let bars = "";
+  c.stages.forEach((s, i) => {
+    DATA.algorithms.forEach((a, j) => { const h = Math.max(1, (s.algos[a].ms / maxMs) * (H - 30)), x = 20 + i * gw + j * bw; bars += `<rect x="${x}" y="${H - 18 - h}" width="${bw - 2}" height="${h}" fill="${cols[a]}"><title>${DATA.names[a]} · ${s.label}: ${s.algos[a].ms.toFixed(3)} ms</title></rect>`; });
+    bars += `<text x="${20 + i * gw + (3 * bw) / 2 - 1}" y="${H - 5}" text-anchor="middle">${esc(s.label.replace("Event ", "E"))}</text>`;
+  });
+  const rescratch = st.eventIdx != null && rows.every((x) => (x.r.counts.INITIALIZATION || 0) >= 1);
+  el.innerHTML = `
+    <h2>Tahap: ${esc(st.label)}</h2>
+    <div class="tbl"><table><thead><tr><th>Algoritma</th><th class="num">Max-flow</th><th class="num">ms</th><th>Kerja</th></tr></thead><tbody>
+    ${rows.map(({ a, r }) => `<tr class="${a === S.algo ? "pick" : ""}"><td>${DATA.names[a]}</td><td class="num ${r.flow === st.oracle ? "ok" : "bad"}">${fmt(r.flow)}</td><td class="num">${r.ms.toFixed(3)}</td><td>${workText(a, r.counts)}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="note">Pembanding NetworkX: <b>${fmt(st.oracle)}</b>. ${rows.every((x) => x.r.flow === st.oracle) ? "Ketiga algoritma cocok." : "<b class='bad'>Ada algoritma yang berbeda dari NetworkX.</b>"} Tercepat di tahap ini: <b>${DATA.names[fastest.a]}</b>.</p>
+    ${rescratch ? `<p class="note">Setelah gangguan, ketiga algoritma melakukan inisialisasi ulang dan menghitung dari nol. Tidak ada yang memperbarui hasil lama secara inkremental.</p>` : ""}
+    <h2 style="margin-top:14px">Waktu per tahap (ms)</h2>
+    <svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Waktu eksekusi per tahap"><line x1="16" y1="${H - 18}" x2="${W - 8}" y2="${H - 18}" stroke="var(--line)"/>${bars}<text x="16" y="10">${maxMs.toFixed(2)}</text></svg>
+    <div class="legend" style="padding:6px 0 0;border:0">${DATA.algorithms.map((a) => `<span><i style="width:10px;height:10px;background:${cols[a]}"></i>${DATA.names[a]}</span>`).join("")}</div>
+    <p class="note">Graf hanya ${c.nodes.length} node dan ${c.edges.length} edge, jadi selisih waktu kecil dan algoritma yang lebih rumit cenderung tidak terbayar. Waktu adalah median beberapa ulangan.</p>`;
+}
+
+function renderLegend() {
+  $("legend").innerHTML = `<span><i style="width:18px;height:5px;background:var(--track)"></i>lebar jalan = kapasitas</span><span><i style="width:18px;height:5px;background:var(--flow)"></i>arus</span><span><i style="width:18px;height:5px;background:var(--sat)"></i>jenuh (penuh)</span><span><i style="width:12px;height:12px;border-radius:50%;background:var(--focus);opacity:.6"></i>berubah di langkah ini</span><span><i style="width:18px;height:0;border-top:3px dotted var(--best)"></i>best path</span><span><i style="width:3px;height:14px;background:var(--sat)"></i>bottleneck (potongan minimum)</span><span><i style="width:18px;height:0;border-top:2px dashed var(--closed)"></i>ruas tutup</span>`;
+}
+
+function renderTabs() {
+  document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)));
+  ["log", "best", "cmp"].forEach((t) => ($("p-" + t).hidden = t !== S.tab));
+}
+function renderSelection(toEnd = true) {
+  stop(); S.k = toEnd ? curRun().frames.length - 1 : 0;
+  renderHeader(); renderLog(); renderBest(); renderCmp(); renderTabs(); renderFrame();
+}
+
+/* ---------- pemutar ---------- */
+function stop() { S.playing = false; clearInterval(S.timer); S.timer = null; }
+function setK(k) { S.k = Math.max(0, Math.min(curRun().frames.length - 1, k)); renderFrame(); }
+function play() {
+  const n = curRun().frames.length; if (S.playing) { stop(); renderControls(); return; }
+  if (S.k >= n - 1) S.k = 0;
+  S.playing = true; const base = +$("speed").value, iv = Math.max(15, Math.min(base, ((base / 450) * 25000) / n));
+  S.timer = setInterval(() => { if (S.k >= n - 1) { stop(); renderFrame(); return; } setK(S.k + 1); }, iv); renderFrame();
+}
+
+/* ---------- event ---------- */
+$("algoSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { S.algo = b.dataset.a; renderSelection(); } });
+$("layoutSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { S.layout = b.dataset.l; renderHeader(); renderFrame(); } });
+$("stages").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { S.st = +b.dataset.s; renderSelection(); } });
+$("caseSel").addEventListener("change", (e) => { S.c = +e.target.value; S.st = 0; renderSelection(); });
+$("tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { S.tab = b.dataset.tab; renderTabs(); } });
+$("log").addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) { stop(); setK(+li.dataset.k); } });
+$("log").addEventListener("keydown", (e) => { if (e.key === "Enter") { const li = e.target.closest("li"); if (li) { stop(); setK(+li.dataset.k); } } });
+$("bFirst").onclick = () => { stop(); setK(0); };
+$("bLast").onclick = () => { stop(); setK(curRun().frames.length - 1); };
+$("bPrev").onclick = () => { stop(); setK(S.k - 1); };
+$("bNext").onclick = () => { stop(); setK(S.k + 1); };
+$("bPlay").onclick = play;
+$("scrub").oninput = (e) => { stop(); setK(+e.target.value); };
+$("speed").onchange = () => { if (S.playing) { stop(); play(); } };
+["optNames", "optBest", "optCut"].forEach((id) => $(id).addEventListener("change", drawMap));
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("input[type=range],select,input,textarea")) return;
+  if (e.key === "ArrowRight") { stop(); setK(S.k + 1); } else if (e.key === "ArrowLeft") { stop(); setK(S.k - 1); }
+  else if (e.key === " " && !e.target.closest("button")) { e.preventDefault(); play(); }
+});
+
+renderLegend();
+renderSelection(true);
+</script>
