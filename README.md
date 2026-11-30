@@ -272,4 +272,13 @@ def test_audit_sota_algorithm():
                         ▼
 4. Analisis Performa & Trade-off (python -m scripts.run_benchmark)
    -> Mencatat runtime (ms) dan total steps untuk laporan/TA
+5. Visualisasi Kasus ke Dalam HTML
+   -> Pemilihan Kasus: Pilih skenario kasus, tahap simulasi (Awal, Event 1, Event 2), serta algoritma (Ford-Fulkerson, Dinic, Push-Relabel)
+   -> Mode Tampilan dan Layar Peta:
+   -Alihkan tampilan antara **Skema** (tata letak berlapis) dan **Peta** (posisi geografis simpang).
+   -Atur visibilitas tulisan/indikator lewat *checkbox* **Nama simpang**, **Best path**, dan **Bottleneck** (potongan minimum).
+   -> Pemutar Langkah dan Log Eksekusi: Gunakan tombol *Play/Pause*, *Step* maju/mundur, *slider scrub*, kecepatan putar, atau klik langsung baris pada tab **Langkah** untuk menelusuri tiap frame proses algoritma.
+   -> Evaluasi Jalur Terbaik dan Perbandingan Algoritma:
+   -Buka tab **Best path** dan geser parameter **α** untuk melihat jalur terpilih berdasarkan *bottleneck* (`W*`) dan waktu tempuh/jumlah *hop*.
+   -Buka tab **Perbandingan** untuk membandingkan nilai *max-flow* (terhadap pembanding NetworkX), jumlah kerja internal, dan waktu eksekusi (ms) antar algoritma.
 ```

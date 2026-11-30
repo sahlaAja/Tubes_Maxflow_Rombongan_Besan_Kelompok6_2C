@@ -394,6 +394,11 @@ function drawMap() {
   });
   const cut = last && $("optCut").checked ? minCut(c, st, flows) : { cut: [], total: 0 };
   const bp = last && $("optBest").checked ? findBestPath(c, st, S.alpha) : null;
+  const bpEdges = new Set();
+  if (bp) {
+    const p = bp.best.path;
+    for (let j = 0; j < p.length - 1; j++) bpEdges.add(eIdx(p[j], p[j + 1]));
+  }
   let tracks = "", under = "", fl = "", over = "", labels = "", arrows = "";
 
   c.edges.forEach((e, i) => {
@@ -405,8 +410,15 @@ function drawMap() {
     if (f > EPS) fl += `<path d="${g.d}" fill="none" stroke="${sat ? "var(--sat)" : "var(--flow)"}" stroke-width="${Math.max(1.6, f * ws)}" stroke-linecap="butt"/>`;
     const ac = closed ? "var(--closed)" : sat ? "var(--sat)" : f > EPS ? "var(--flow)" : "var(--muted)";
     arrows += `<polygon points="${g.x2 + g.ex * 2},${g.y2 + g.ey * 2} ${g.x2 - g.ex * 8 - g.ey * 4.5},${g.y2 - g.ey * 8 + g.ex * 4.5} ${g.x2 - g.ex * 8 + g.ey * 4.5},${g.y2 - g.ey * 8 - g.ex * 4.5}" fill="${ac}"/>`;
+
+    // Geser label flow sedikit menjauh jika ruas juga bagian dari best path agar tidak numpuk
+    const onBest = bpEdges.has(i);
+    const side = onBest ? -1 : 1;
+    const distOff = onBest ? 15 : 12;
+    const lx = g.mx - g.ty * distOff * side;
+    const ly = g.my + g.tx * distOff * side + 3;
     const txt = closed ? "tutup" : `${fmt(f)}/${fmt(cap)}`;
-    labels += `<text x="${g.mx - g.ty * 11}" y="${g.my + g.tx * 11 + 3}" text-anchor="middle" class="elab" fill="${closed ? "var(--closed)" : "var(--ink)"}" font-weight="${f > EPS ? 500 : 400}">${txt}</text>`;
+    labels += `<text x="${lx}" y="${ly}" text-anchor="middle" class="elab" fill="${closed ? "var(--closed)" : "var(--ink)"}" font-weight="${f > EPS || onBest ? 600 : 400}">${txt}</text>`;
     if (cut.cut.includes(i)) over += `<line x1="${g.mx - g.ty * 14}" y1="${g.my + g.tx * 14}" x2="${g.mx + g.ty * 14}" y2="${g.my - g.tx * 14}" stroke="var(--sat)" stroke-width="3.4" stroke-linecap="round"/>`;
   });
 
@@ -416,19 +428,40 @@ function drawMap() {
     over += `<path d="${d}" fill="none" stroke="var(--surface)" stroke-width="7" stroke-linejoin="round" stroke-opacity=".9"/><path d="${d}" fill="none" stroke="var(--best)" stroke-width="3.4" stroke-dasharray="1 7" stroke-linecap="round" stroke-linejoin="round"/>`;
   }
   const bpSet = bp ? new Set(bp.best.path) : new Set();
+
+  // Hitung jarak antar node terdekat untuk mengatur posisi nama simpang agar tidak saling menimpa
+  const minDist = (n) => {
+    let md = Infinity;
+    for (const o of c.nodes) if (o.id !== n.id) md = Math.min(md, Math.hypot(P[o.id].x - P[n.id].x, P[o.id].y - P[n.id].y));
+    return md;
+  };
+  const cleanSimpang = (label) => {
+    const mainPart = label.split(" / ")[0].replace(/\s*\((Source|Sink)\)\s*/i, "").trim();
+    if (mainPart.length <= 22) return mainPart;
+    const cutIdx = mainPart.lastIndexOf(" ", 21);
+    return (cutIdx > 10 ? mainPart.slice(0, cutIdx) : mainPart.slice(0, 21)).trim() + "…";
+  };
+
   let nodes = "";
-  c.nodes.forEach((n) => {
+  c.nodes.forEach((n, idx) => {
     const p = P[n.id], isS = n.id === c.source, isT = n.id === c.sink, ns = nstate[n.id], hotN = hotNodes.has(n.id);
     const info = S.algo === "push_relabel" && ns && ns[0] != null ? `h${ns[0]}${ns[1] > EPS ? " e" + fmt(ns[1]) : ""}` : S.algo === "dinic" && ns && ns[0] != null && ns[0] >= 0 && fr.k !== "INITIALIZATION" && fr.k !== "DYNAMIC_EVENT_APPLIED" ? `L${ns[0]}` : "";
+    const showNm = $("optNames").checked;
+    const crowded = minDist(n) < 58;
+    const below = crowded && !isS && !isT && (idx % 2 === 1);
+    const nameY = below ? p.y + R + (info ? 25 : 14) : p.y - R - 7;
+    const tagY = showNm && !below ? nameY - 12 : p.y - R - 7;
+    const infoY = below && showNm ? p.y + R + 13 : p.y + R + 13;
+
     if (hotN) nodes += `<circle cx="${p.x}" cy="${p.y}" r="${R + 6}" fill="var(--focus)" fill-opacity=".5"/>`;
     nodes += `<g><title>${n.id} · ${esc(n.label)}${ns && ns[0] != null && S.algo === "push_relabel" ? ` · tinggi ${ns[0]}, excess ${fmt(ns[1])}` : ""}</title>
       <circle cx="${p.x}" cy="${p.y}" r="${R}" fill="${isS ? "var(--flow)" : isT ? "var(--ink)" : "var(--surface)"}" stroke="${bpSet.has(n.id) ? "var(--best)" : isS ? "var(--flow)" : "var(--ink)"}" stroke-width="${bpSet.has(n.id) ? 3 : 1.6}"/>
       <text x="${p.x}" y="${p.y + 4}" text-anchor="middle" class="nlab" fill="${isS || isT ? "var(--bg)" : "var(--ink)"}">${n.id}</text></g>`;
-    if (isS || isT) nodes += `<text x="${p.x}" y="${p.y - R - ($("optNames").checked ? 17 : 5)}" text-anchor="middle" class="tag">${isS ? "SOURCE" : "SINK"}</text>`;
-    if (info) nodes += `<text x="${p.x}" y="${p.y + R + 13}" text-anchor="middle" class="info">${info}</text>`;
-    if ($("optNames").checked) nodes += `<text x="${p.x}" y="${p.y - R - 5}" text-anchor="middle" class="nm">${esc(n.label.split(" / ")[0].slice(0, 20))}</text>`;
+    if (isS || isT) nodes += `<text x="${p.x}" y="${tagY}" text-anchor="middle" class="tag">${isS ? "SOURCE" : "SINK"}</text>`;
+    if (info) nodes += `<text x="${p.x}" y="${infoY}" text-anchor="middle" class="info">${info}</text>`;
+    if (showNm) nodes += `<text x="${p.x}" y="${nameY}" text-anchor="middle" class="nm">${esc(cleanSimpang(n.label))}</text>`;
   });
-  svg.innerHTML = `<style>.elab{font:11px var(--mono);paint-order:stroke;stroke:var(--surface);stroke-width:3.5px;stroke-linejoin:round}.nlab{font:600 12px var(--mono)}.tag{font:600 9px var(--font);letter-spacing:.08em;fill:var(--muted)}.info{font:500 10px var(--mono);fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:3px}.nm{font:10px var(--font);fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:3px}</style>${under}${tracks}${fl}${arrows}${over}${labels}${nodes}`;
+  svg.innerHTML = `<style>.elab{font:600 10.5px var(--mono);paint-order:stroke fill;stroke:var(--surface);stroke-width:4.2px;stroke-linejoin:round}.nlab{font:600 12px var(--mono)}.tag{font:700 9px var(--font);letter-spacing:.08em;fill:var(--muted);paint-order:stroke fill;stroke:var(--surface);stroke-width:3.8px;stroke-linejoin:round}.info{font:500 10px var(--mono);fill:var(--muted);paint-order:stroke fill;stroke:var(--surface);stroke-width:3.8px;stroke-linejoin:round}.nm{font:500 10px var(--font);fill:var(--ink);paint-order:stroke fill;stroke:var(--surface);stroke-width:4.2px;stroke-linejoin:round}</style>${under}${tracks}${fl}${arrows}${over}${labels}${nodes}`;
 }
 
 /* ---------- bagian lain ---------- */
