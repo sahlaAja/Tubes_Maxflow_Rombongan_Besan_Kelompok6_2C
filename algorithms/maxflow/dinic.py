@@ -7,6 +7,8 @@ import networkx as nx
 
 from core.base_algorithm import BaseGraphAlgorithm
 from core.graph_model import SpatialGraphModel
+from algorithms.maxflow.best_path import select_best_path
+
 
 
 class Dinic(BaseGraphAlgorithm):
@@ -30,6 +32,8 @@ class Dinic(BaseGraphAlgorithm):
         self.residual = nx.DiGraph()
         self.level: Dict[int, int] = {}
         self.ptr: Dict[int, int] = {}
+        self.best_path_result = None
+        self.compute_best_path = True
 
         self.bfs_count = 0
         self.dfs_count = 0
@@ -372,7 +376,7 @@ class Dinic(BaseGraphAlgorithm):
             },
         )
 
-        return last_path, max_flow
+        return select_best_path(self, source_node, sink_node, last_path, max_flow)
 
     # =====================================================
     # 6. PENANGANAN PERUBAHAN GRAF DINAMIS

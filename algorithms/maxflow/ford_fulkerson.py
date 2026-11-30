@@ -6,6 +6,8 @@ import networkx as nx
 
 from core.base_algorithm import BaseGraphAlgorithm
 from core.graph_model import SpatialGraphModel
+from algorithms.maxflow.best_path import find_best_path
+from algorithms.maxflow.best_path import select_best_path
 
 
 class FordFulkerson(BaseGraphAlgorithm):
@@ -14,6 +16,8 @@ class FordFulkerson(BaseGraphAlgorithm):
     def __init__(self, model: SpatialGraphModel):
         super().__init__(model)
         self.residual = nx.DiGraph()
+        self.best_path_result = None
+        self.compute_best_path  = True
 
     def _bfs(self, source: int, sink: int, parent: Dict[int, int]) -> bool:
         parent.clear()
@@ -112,7 +116,7 @@ class FordFulkerson(BaseGraphAlgorithm):
             },
         )
 
-        return last_path, max_flow
+        return select_best_path(self, source_node, sink_node, last_path, max_flow)
 
     def handle_dynamic_event(self, event_data: Dict[str, Any]) -> Tuple[List[int], float]:
         """Menangani perubahan bobot/kapasitas edge dan menghitung ulang max-flow."""
