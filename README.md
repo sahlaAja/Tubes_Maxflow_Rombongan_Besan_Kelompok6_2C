@@ -99,6 +99,20 @@ python -m scripts.run_simulation --all --algorithm pathfinding
 > `AlgorithmRegistry.register("nama_algoritma", KelasAlgoritma)` di akhir modulnya.
 > Panduan lengkap: lihat [TUTORIAL.md](TUTORIAL.md).
 
+#### Menjalankan Case 25 (Rombongan Besan, Max-Flow)
+
+Default script masih mengarah ke `case_08`, jadi case 25 dipanggil dengan path eksplisit.
+Algoritma `dinic` sudah dideklarasikan di `execution_plan.algorithm` pada YAML case 25, sehingga tidak perlu `-a`:
+
+```bash
+python -m scripts.run_simulation cases/scenarios/case_25_rombongan_besan.yaml
+python -m scripts.run_simulation cases/scenarios/case_25_rombongan_besan.yaml -a push_relabel
+python -m scripts.run_compare_maxflow cases/scenarios/case_25_rombongan_besan.yaml -n 50
+```
+
+> Tanpa `algorithm:` di YAML maupun `-a`, runner jatuh ke Dijkstra dan event `DYNAMIC_EDGE_CAPACITY` di-skip.
+> Detail: [docs/RUN_CASE_25.md](docs/RUN_CASE_25.md).
+
 ### 2. Analisis Performa & Trade-off (`scripts/`)
 
 Untuk mengukur waktu eksekusi dalam milidetik (ms) dan total *step count* dari algoritma:
