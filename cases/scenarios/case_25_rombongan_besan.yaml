@@ -105,17 +105,30 @@ topology:
     - { from: 17, to: 18, weight: 55, t_normal: 1.0, t_actual: 1.8, road_name: "Jl. WR Supratman (Patung Sapi - Tawangrejo)" }
     - { from: 18, to: 19, weight: 58, t_normal: 1.0, t_actual: 1.7, road_name: "Akses Utama Kantor Desa Tawangrejo" }
 
+
+
 execution_plan:
   start_node: 0
   goal_node: 19
   events:
     - event_id: 1
+      type: "DYNAMIC_EDGE_CAPACITY"
       name: "Konvoi Truk Sound Horeg Melambat di Sekitar Patung Sapi - Tawangrejo"
+      description: "Konvoi truk sound horeg melambat di sekitar Patung Sapi - Tawangrejo"
       target_edge: [16, 17]
       t_actual_new: 10.0
       new_weight: 10
     - event_id: 2
+      type: "DYNAMIC_EDGE_CAPACITY"
       name: "Cekcok & Antrean Panjang di Jl. WR Supratman Menuju Tawangrejo"
+      description: "Cekcok dan antrean panjang di Jl. WR Supratman menuju Tawangrejo"
       target_edge: [17, 18]
       t_actual_new: 18.0
       new_weight: 5
+
+    - event_id: 3
+      type: "DYNAMIC_EDGE_CAPACITY"
+      name: "Penutupan Total Jalur Kasri di Simpang Awal Percabangan (Skenario Hipotetis)"
+      description: "Jalur Kasri ditutup total di simpang awal percabangan (skenario hipotetis)"
+      target_edge: [9, 10]
+      new_weight: 0   # kapasitas 0 = edge tertutup total
