@@ -126,4 +126,9 @@ execution_plan:
       t_actual_new: 18.0
       new_weight: 5
 
-    
+    - event_id: 3
+      type: "DYNAMIC_EDGE_CAPACITY"
+      name: "Penutupan Total Jalur Kasri di Simpang Awal Percabangan (Skenario Hipotetis)"
+      description: "Jalur Kasri ditutup total di simpang awal percabangan (skenario hipotetis)"
+      target_edge: [9, 10]
+      new_weight: 0   # kapasitas 0 = edge tertutup total
