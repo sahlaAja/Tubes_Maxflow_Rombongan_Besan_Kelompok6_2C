@@ -7,6 +7,7 @@ import networkx as nx
 
 from core.base_algorithm import BaseGraphAlgorithm
 from core.graph_model import SpatialGraphModel
+from algorithms.maxflow.best_path import select_best_path
 
 
 class PushRelabel(BaseGraphAlgorithm):
@@ -21,6 +22,8 @@ class PushRelabel(BaseGraphAlgorithm):
         self.excess = {}
         self.push_count = 0
         self.relabel_count = 0
+        self.best_path_result = None
+        self.compute_best_path = True
 
     def _build_residual_graph(self, graph):
         self.residual.clear()
@@ -258,7 +261,7 @@ class PushRelabel(BaseGraphAlgorithm):
             },
         )
 
-        return last_path, max_flow
+        return select_best_path(self, source_node, sink_node, last_path, max_flow)
 
     def handle_dynamic_event(self, event_data: Dict[str, Any]):
         edge = event_data.get("edge") or event_data.get("target_edge")
