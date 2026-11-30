@@ -11,7 +11,7 @@
     "data_source": "Google Maps Typical/Live Traffic (Sen, 30 Mar, 10.15) & DetikJatim (30 Mar 2026)",
     "algorithm": "Dinic"
   },
-  "total_steps": 32,
+  "total_steps": 43,
   "initial_topology": {
     "nodes": [
       {
@@ -234,7 +234,7 @@
       {
         "from": 9,
         "to": 10,
-        "weight": 66
+        "weight": 0.0
       },
       {
         "from": 9,
@@ -510,11 +510,39 @@
         "bfs_iterations": 4,
         "dfs_calls": 6,
         "augmenting_pushes": 3,
-        "execution_time_ms": 0.4702
+        "execution_time_ms": 0.4834
       }
     },
     {
       "step": 13,
+      "event_type": "BEST_PATH_SELECTED",
+      "mutations": {
+        "path": [
+          0,
+          1,
+          3,
+          4,
+          5,
+          6,
+          8,
+          9,
+          16,
+          17,
+          18,
+          19
+        ],
+        "bottleneck": 55.0,
+        "bottleneck_edge": [
+          17,
+          18
+        ],
+        "travel_time": null,
+        "widest_value": 62.0,
+        "alpha": 0.8
+      }
+    },
+    {
+      "step": 14,
       "event_type": "DYNAMIC_EVENT_APPLIED",
       "mutations": {
         "edge": [
@@ -526,7 +554,7 @@
       }
     },
     {
-      "step": 14,
+      "step": 15,
       "event_type": "INITIALIZATION",
       "mutations": {
         "algorithm": "Dinic",
@@ -538,7 +566,7 @@
       }
     },
     {
-      "step": 15,
+      "step": 16,
       "event_type": "LEVEL_GRAPH_BUILT",
       "mutations": {
         "bfs_iteration": 1,
@@ -570,7 +598,7 @@
       }
     },
     {
-      "step": 16,
+      "step": 17,
       "event_type": "FLOW_PUSHED",
       "mutations": {
         "push_number": 1,
@@ -581,7 +609,7 @@
       }
     },
     {
-      "step": 17,
+      "step": 18,
       "event_type": "BLOCKING_FLOW_COMPLETED",
       "mutations": {
         "bfs_iteration": 1,
@@ -590,7 +618,7 @@
       }
     },
     {
-      "step": 18,
+      "step": 19,
       "event_type": "LEVEL_GRAPH_BUILT",
       "mutations": {
         "bfs_iteration": 2,
@@ -622,7 +650,7 @@
       }
     },
     {
-      "step": 19,
+      "step": 20,
       "event_type": "FLOW_PUSHED",
       "mutations": {
         "push_number": 2,
@@ -633,7 +661,7 @@
       }
     },
     {
-      "step": 20,
+      "step": 21,
       "event_type": "BLOCKING_FLOW_COMPLETED",
       "mutations": {
         "bfs_iteration": 2,
@@ -642,7 +670,7 @@
       }
     },
     {
-      "step": 21,
+      "step": 22,
       "event_type": "LEVEL_GRAPH_BUILT",
       "mutations": {
         "bfs_iteration": 3,
@@ -674,7 +702,7 @@
       }
     },
     {
-      "step": 22,
+      "step": 23,
       "event_type": "COMPLETED",
       "mutations": {
         "algorithm": "Dinic",
@@ -684,11 +712,41 @@
         "bfs_iterations": 3,
         "dfs_calls": 4,
         "augmenting_pushes": 2,
-        "execution_time_ms": 0.4406
+        "execution_time_ms": 0.9514
       }
     },
     {
-      "step": 23,
+      "step": 24,
+      "event_type": "BEST_PATH_SELECTED",
+      "mutations": {
+        "path": [
+          0,
+          1,
+          3,
+          4,
+          5,
+          6,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          19
+        ],
+        "bottleneck": 62.0,
+        "bottleneck_edge": [
+          11,
+          12
+        ],
+        "travel_time": null,
+        "widest_value": 62.0,
+        "alpha": 0.8
+      }
+    },
+    {
+      "step": 25,
       "event_type": "DYNAMIC_EVENT_APPLIED",
       "mutations": {
         "edge": [
@@ -700,7 +758,7 @@
       }
     },
     {
-      "step": 24,
+      "step": 26,
       "event_type": "INITIALIZATION",
       "mutations": {
         "algorithm": "Dinic",
@@ -712,7 +770,7 @@
       }
     },
     {
-      "step": 25,
+      "step": 27,
       "event_type": "LEVEL_GRAPH_BUILT",
       "mutations": {
         "bfs_iteration": 1,
@@ -744,7 +802,7 @@
       }
     },
     {
-      "step": 26,
+      "step": 28,
       "event_type": "FLOW_PUSHED",
       "mutations": {
         "push_number": 1,
@@ -755,7 +813,7 @@
       }
     },
     {
-      "step": 27,
+      "step": 29,
       "event_type": "BLOCKING_FLOW_COMPLETED",
       "mutations": {
         "bfs_iteration": 1,
@@ -764,7 +822,7 @@
       }
     },
     {
-      "step": 28,
+      "step": 30,
       "event_type": "LEVEL_GRAPH_BUILT",
       "mutations": {
         "bfs_iteration": 2,
@@ -796,7 +854,7 @@
       }
     },
     {
-      "step": 29,
+      "step": 31,
       "event_type": "FLOW_PUSHED",
       "mutations": {
         "push_number": 2,
@@ -807,7 +865,7 @@
       }
     },
     {
-      "step": 30,
+      "step": 32,
       "event_type": "BLOCKING_FLOW_COMPLETED",
       "mutations": {
         "bfs_iteration": 2,
@@ -816,7 +874,7 @@
       }
     },
     {
-      "step": 31,
+      "step": 33,
       "event_type": "LEVEL_GRAPH_BUILT",
       "mutations": {
         "bfs_iteration": 3,
@@ -848,7 +906,7 @@
       }
     },
     {
-      "step": 32,
+      "step": 34,
       "event_type": "COMPLETED",
       "mutations": {
         "algorithm": "Dinic",
@@ -858,7 +916,187 @@
         "bfs_iterations": 3,
         "dfs_calls": 4,
         "augmenting_pushes": 2,
-        "execution_time_ms": 0.4687
+        "execution_time_ms": 0.7541
+      }
+    },
+    {
+      "step": 35,
+      "event_type": "BEST_PATH_SELECTED",
+      "mutations": {
+        "path": [
+          0,
+          1,
+          3,
+          4,
+          5,
+          6,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          19
+        ],
+        "bottleneck": 62.0,
+        "bottleneck_edge": [
+          11,
+          12
+        ],
+        "travel_time": null,
+        "widest_value": 62.0,
+        "alpha": 0.8
+      }
+    },
+    {
+      "step": 36,
+      "event_type": "DYNAMIC_EVENT_APPLIED",
+      "mutations": {
+        "edge": [
+          9,
+          10
+        ],
+        "old_capacity": 66.0,
+        "new_capacity": 0.0
+      }
+    },
+    {
+      "step": 37,
+      "event_type": "INITIALIZATION",
+      "mutations": {
+        "algorithm": "Dinic",
+        "source": 0,
+        "sink": 19,
+        "vertex_count": 20,
+        "edge_count": 24,
+        "max_flow": 0.0
+      }
+    },
+    {
+      "step": 38,
+      "event_type": "LEVEL_GRAPH_BUILT",
+      "mutations": {
+        "bfs_iteration": 1,
+        "source": 0,
+        "sink": 19,
+        "levels": {
+          "0": 0,
+          "1": 1,
+          "2": 2,
+          "3": 2,
+          "4": 3,
+          "5": 4,
+          "6": 5,
+          "7": 6,
+          "8": 6,
+          "9": 7,
+          "10": -1,
+          "11": -1,
+          "12": -1,
+          "13": -1,
+          "14": -1,
+          "15": -1,
+          "16": 8,
+          "17": 9,
+          "18": 10,
+          "19": 11
+        },
+        "sink_reachable": true
+      }
+    },
+    {
+      "step": 39,
+      "event_type": "FLOW_PUSHED",
+      "mutations": {
+        "push_number": 1,
+        "flow_added": 5.0,
+        "blocking_flow": 5.0,
+        "current_max_flow": 5.0,
+        "dfs_calls": 1
+      }
+    },
+    {
+      "step": 40,
+      "event_type": "BLOCKING_FLOW_COMPLETED",
+      "mutations": {
+        "bfs_iteration": 1,
+        "blocking_flow": 5.0,
+        "current_max_flow": 5.0
+      }
+    },
+    {
+      "step": 41,
+      "event_type": "LEVEL_GRAPH_BUILT",
+      "mutations": {
+        "bfs_iteration": 2,
+        "source": 0,
+        "sink": 19,
+        "levels": {
+          "0": 0,
+          "1": 1,
+          "2": 2,
+          "3": 2,
+          "4": 3,
+          "5": 4,
+          "6": 5,
+          "7": 6,
+          "8": 6,
+          "9": 7,
+          "10": -1,
+          "11": -1,
+          "12": -1,
+          "13": -1,
+          "14": -1,
+          "15": -1,
+          "16": 8,
+          "17": 9,
+          "18": -1,
+          "19": -1
+        },
+        "sink_reachable": false
+      }
+    },
+    {
+      "step": 42,
+      "event_type": "COMPLETED",
+      "mutations": {
+        "algorithm": "Dinic",
+        "source": 0,
+        "sink": 19,
+        "max_flow": 5,
+        "bfs_iterations": 2,
+        "dfs_calls": 2,
+        "augmenting_pushes": 1,
+        "execution_time_ms": 0.489
+      }
+    },
+    {
+      "step": 43,
+      "event_type": "BEST_PATH_SELECTED",
+      "mutations": {
+        "path": [
+          0,
+          1,
+          3,
+          4,
+          5,
+          6,
+          8,
+          9,
+          16,
+          17,
+          18,
+          19
+        ],
+        "bottleneck": 5.0,
+        "bottleneck_edge": [
+          17,
+          18
+        ],
+        "travel_time": null,
+        "widest_value": 5.0,
+        "alpha": 0.8
       }
     }
   ]
